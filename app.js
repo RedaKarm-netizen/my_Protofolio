@@ -81,8 +81,11 @@ const translations = {
         proj2Desc: "Computational bio-pipeline to align DNA sequences, detect genetic mutations, and classify pathogenic variant markers using Biopython and alignment tools.",
         proj3Title: "Clinical Health Insights Dashboard",
         proj3Desc: "Interactive clinical analytics portal for processing patient diagnostic data, performing exploratory analysis, and displaying key diagnostic risk trends.",
+        proj4Title: "Healthcare Appointment No-Show Prediction",
+        proj4Desc: "End-to-end machine learning system on 110,527 hospital appointments that ranks patients by no-show risk. Includes a relational SQL layer, cleaning and EDA, five compared models, a Random Forest classifier, an interactive dashboard and an API.",
         btnCaseStudy: "View Case Study",
         btnDemo: "Demo",
+        btnEvaluation: "Evaluation",
         
         workflowTag: "METHODOLOGY",
         workflowTitle: "How I Approach Problems",
@@ -208,8 +211,11 @@ const translations = {
         proj2Desc: "خط معالجة حيوي حاسوبي لمحاذاة تسلسلات الـ DNA واكتشاف الطفرات الجينية وتصنيفها باستعمال Biopython.",
         proj3Title: "لوحة تحليلات البيانات السريرية",
         proj3Desc: "بوابة تفاعلية لتحليل بيانات المرضى والتشخيص وتصوير الاتجاهات الصحية والمخاطر.",
+        proj4Title: "التنبؤ بعدم حضور المواعيد الطبية",
+        proj4Desc: "نظام تعلم آلي متكامل على 110,527 موعداً طبياً يرتب المرضى حسب احتمال عدم الحضور، ويشمل قاعدة بيانات SQL، تنظيف البيانات وتحليلها، مقارنة خمسة نماذج، نموذج Random Forest، لوحة تحكم تفاعلية وAPI.",
         btnCaseStudy: "عرض دراسة الحالة",
         btnDemo: "معاينة",
+        btnEvaluation: "التقييم",
         
         workflowTag: "منهجية العمل",
         workflowTitle: "كيف أتعامل مع المشكلات",
@@ -311,6 +317,42 @@ const CASE_STUDIES = {
         challenges: "Managing missing diagnostic values and designing non-cluttered visualizations suitable for clinical metrics.",
         learned: "Statistical data analysis, clinical feature correlation, and communicating complex health data effectively.",
         github: "https://github.com/RedaKarm-netizen"
+    },
+    noshow: {
+        tag: "Healthcare ML / Predictive Analytics",
+        title: "Healthcare Appointment No-Show Prediction",
+        problem: "One in five booked hospital appointments is missed. Predicting which patients are likely not to attend lets clinic staff target reminders and confirmation calls before the slot is lost.",
+        dataset: "110,527 raw appointments from 62,299 patients over six weeks in Vitória, Brazil (2016); 11 impossible rows were removed, leaving 110,516 appointments with a 20.2% no-show rate.",
+        approach: "Built a relational SQL layer (4 tables, 12 analysis queries, 1 view), cleaned the data and explored nine charts. Compared five models on a patient-grouped split with 15 features and selected the Random Forest by cross-validated PR-AUC. The decision cut-off (0.522) was tuned on training data only, and the score was also checked across earlier and later weeks and across demographic groups.",
+        technologies: ["Python", "SQL / MySQL", "scikit-learn", "Pandas", "Plotly / Dash", "FastAPI", "HTML / CSS / JS"],
+        pipeline: ["Raw Appointments CSV", "SQL Data Layer & Cleaning", "EDA & Signal Analysis", "Feature Engineering (15 features)", "5 Models Compared -> Random Forest", "Risk Tiers, Dashboard & API"],
+        results: "On 22,102 unseen test appointments the Random Forest reaches ROC-AUC 0.744, PR-AUC 0.379 (random: 0.202), recall 79.9%, precision 31.8%, F1 0.455 and accuracy 61.3%. The riskiest 20% of appointments contain 38.9% of all no-shows (1.95x lift).",
+        challenges: "Only about 20% of appointments are no-shows, so accuracy alone is misleading; preventing leakage required patient-grouped splits and a temporal check; one shared cut-off flags far more young adults than older patients, a fairness gap documented in the model card.",
+        learned: "Honest evaluation on imbalanced data: precision, recall, F1 and PR-AUC tell different stories; reproducible pipelines and clean train/test separation matter as much as model choice.",
+        github: "https://github.com/RedaKarm-netizen/Helthcare_Project",
+        evaluation: {
+            summary: "Random Forest evaluated on the held-out test set: 22,102 unseen appointments, including 4,462 real no-shows (20.2%). The 0.522 decision cut-off was chosen on training data only.",
+            metrics: [
+                { value: "61.3%", label: "Accuracy", note: "share of all 22,102 decisions that are right" },
+                { value: "31.8%", label: "Precision", note: "of flagged appointments, 1 in 3 really misses" },
+                { value: "79.9%", label: "Recall", note: "of real no-shows, 4 in 5 are caught" },
+                { value: "0.455", label: "F1 Score", note: "harmonic mean of precision and recall" },
+                { value: "0.744", label: "ROC-AUC", note: "95% range 0.737 - 0.752" },
+                { value: "0.379", label: "PR-AUC", note: "vs 0.202 for random guessing" }
+            ],
+            confusion: {
+                tp: "3,566", tpLabel: "caught no-shows",
+                fn: "896", fnLabel: "no-shows missed",
+                fp: "7,661", fpLabel: "false alarms",
+                tn: "9,979", tnLabel: "correctly cleared"
+            },
+            notes: [
+                "Recall is 79.9%: the model catches about four out of five real no-shows.",
+                "Accuracy alone is not enough - always predicting \"attends\" scores 79.8% accuracy while catching zero no-shows.",
+                "A baseline using lead time only reaches ROC-AUC 0.707; the Random Forest improves it by +0.037.",
+                "Trained on earlier weeks and tested on later weeks: ROC-AUC 0.730, so the ranking holds over time."
+            ]
+        }
     }
 };
 
@@ -712,6 +754,52 @@ function initHeroScopedDnaCanvas() {
     render();
 }
 
+function renderEvaluationHTML(ev) {
+    const metricCards = ev.metrics.map(m => `
+        <div class="eval-metric">
+            <div class="eval-metric-value">${m.value}</div>
+            <div class="eval-metric-label">${m.label}</div>
+            <div class="eval-metric-note">${m.note}</div>
+        </div>`).join("");
+
+    const c = ev.confusion;
+    const notes = ev.notes.map(n => `<li>${n}</li>`).join("");
+
+    return `
+        <div class="eval-panel" dir="ltr">
+            <p class="eval-summary">${ev.summary}</p>
+            <div class="eval-metrics">${metricCards}</div>
+            <div class="eval-lower">
+                <div class="eval-block">
+                    <div class="eval-subtitle"><i class="fa-solid fa-table-cells"></i> Confusion matrix at the 0.522 cut-off</div>
+                    <div class="eval-cm">
+                        <span></span>
+                        <span class="eval-cm-head">Model flagged</span>
+                        <span class="eval-cm-head">Not flagged</span>
+                        <span class="eval-cm-row">Actually missed</span>
+                        <div class="eval-cm-cell eval-cm-hit"><strong>${c.tp}</strong><span>${c.tpLabel}</span></div>
+                        <div class="eval-cm-cell"><strong>${c.fn}</strong><span>${c.fnLabel}</span></div>
+                        <span class="eval-cm-row">Actually attended</span>
+                        <div class="eval-cm-cell"><strong>${c.fp}</strong><span>${c.fpLabel}</span></div>
+                        <div class="eval-cm-cell"><strong>${c.tn}</strong><span>${c.tnLabel}</span></div>
+                    </div>
+                </div>
+                <div class="eval-block">
+                    <div class="eval-subtitle"><i class="fa-solid fa-lightbulb"></i> What the numbers say</div>
+                    <ul class="eval-notes">${notes}</ul>
+                </div>
+            </div>
+        </div>`;
+}
+
+function showCaseStudyOverlay() {
+    const overlay = document.getElementById("caseStudyModalOverlay");
+    if (overlay) {
+        overlay.classList.add("open");
+        document.body.style.overflow = "hidden";
+    }
+}
+
 /* Case Study Modal Logic */
 function openCaseStudy(projectId) {
     const data = CASE_STUDIES[projectId];
@@ -724,6 +812,11 @@ function openCaseStudy(projectId) {
         <span class="pipeline-box">${p}</span>
         ${idx < data.pipeline.length - 1 ? '<i class="fa-solid fa-arrow-right pipeline-arrow"></i>' : ''}
     `).join(" ");
+    const evaluationSection = data.evaluation ? `
+            <div class="case-study-sec" dir="ltr" style="grid-column: 1 / -1;">
+                <div class="case-study-sec-title"><i class="fa-solid fa-chart-simple"></i> Model Evaluation &mdash; Held-Out Test Set</div>
+                ${renderEvaluationHTML(data.evaluation)}
+            </div>` : "";
 
     contentEl.innerHTML = `
         <div class="case-study-header">
@@ -764,6 +857,8 @@ function openCaseStudy(projectId) {
                 <div class="case-study-sec-content">${data.results}</div>
             </div>
 
+            ${evaluationSection}
+
             <div class="case-study-sec">
                 <div class="case-study-sec-title"><i class="fa-solid fa-triangle-exclamation"></i> 07 &mdash; Technical Challenges</div>
                 <div class="case-study-sec-content">${data.challenges}</div>
@@ -785,11 +880,31 @@ function openCaseStudy(projectId) {
         </div>
     `;
 
-    const overlay = document.getElementById("caseStudyModalOverlay");
-    if (overlay) {
-        overlay.classList.add("open");
-        document.body.style.overflow = "hidden";
-    }
+    showCaseStudyOverlay();
+}
+
+function openEvaluation(projectId) {
+    const data = CASE_STUDIES[projectId];
+    if (!data || !data.evaluation) return;
+    const contentEl = document.getElementById("caseStudyContent");
+    if (!contentEl) return;
+
+    contentEl.innerHTML = `
+        <div dir="ltr" style="text-align: left;">
+            <div class="case-study-header">
+                <span class="case-study-tag">Model Evaluation / Held-Out Test Set</span>
+                <h2 class="case-study-title">${data.title} &mdash; Evaluation</h2>
+            </div>
+            ${renderEvaluationHTML(data.evaluation)}
+            <div class="eval-actions">
+                <a href="${data.github}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary project-btn">
+                    <i class="fa-brands fa-github"></i> View GitHub Repository
+                </a>
+            </div>
+        </div>
+    `;
+
+    showCaseStudyOverlay();
 }
 
 function closeCaseStudy() {
